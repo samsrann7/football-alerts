@@ -1,0 +1,42 @@
+name: Football Alerts
+
+on:
+  schedule:
+    - cron: "30-59/5 4 * * *"
+    - cron: "*/5 5-10 * * *"
+    - cron: "0-30/5 11 * * *"
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Send a test email only (1 = yes)"
+        default: "0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: football-alerts
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Run checker
+        env:
+          API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          SEND_TEST: ${{ github.event.inputs.test }}
+        run: python check_matches.py
+      - name: Save state
+        run: |
+          git config user.name "bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add state.json || true
+          git diff --cached --quiet || (git commit -m "state" && git pull --rebase && git push)
